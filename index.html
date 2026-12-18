@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080b12">
+<meta name="description" content="JARVIS personal voice assistant starter">
+<link rel="manifest" href="manifest.webmanifest">
+<title>JARVIS</title>
+<style>
+:root{color-scheme:dark;--bg:#080b12;--panel:#101722;--line:#233246;--cyan:#65e7f2;--muted:#91a2b7;--red:#ff596b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 20%,#122b3b 0%,var(--bg) 52%);color:#eef7ff;font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+main{max-width:680px;margin:auto;padding:20px 16px 36px}.top{display:flex;justify-content:space-between;align-items:center}.brand{letter-spacing:.28em;font-size:13px;color:var(--cyan);font-weight:700}.status{font-size:12px;color:var(--muted)}h1{font-size:clamp(30px,8vw,48px);letter-spacing:.12em;margin:22px 0 4px;text-align:center}.sub{text-align:center;color:var(--muted);font-size:12px;letter-spacing:.12em}
+.core-wrap{display:grid;place-items:center;padding:26px 0 20px}.core{width:min(62vw,240px);aspect-ratio:1;border-radius:50%;border:1px solid #3a8795;display:grid;place-items:center;position:relative;background:radial-gradient(circle,#183c4a 0%,#0d1b2a 45%,#080b12 72%);box-shadow:0 0 24px #1c9eae55,inset 0 0 30px #2bc4d533;transition:.25s}.core:before,.core:after{content:"";position:absolute;inset:-13px;border-radius:50%;border:1px solid #42c5d455;animation:spin 18s linear infinite}.core:after{inset:-25px;border-color:#ff596b55;animation-direction:reverse;animation-duration:28s}.core.listening{box-shadow:0 0 45px #65e7f288,inset 0 0 45px #65e7f244;transform:scale(1.025)}.core.listening:before{border-color:var(--cyan);animation-duration:3s}.orb{font-size:43px;color:var(--cyan);text-shadow:0 0 20px var(--cyan)}@keyframes spin{to{transform:rotate(360deg)}}
+.actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.btn{border:1px solid #3a6475;background:#132331;color:#eafaff;border-radius:14px;padding:13px 17px;font-weight:650}.btn.primary{background:var(--cyan);color:#071116;border-color:var(--cyan)}.btn:disabled{opacity:.45}
+.panel{background:#0e1621dd;border:1px solid var(--line);border-radius:18px;padding:15px;margin-top:16px}.panel h2{font-size:13px;letter-spacing:.12em;color:var(--cyan);margin:0 0 12px}.log{height:190px;overflow:auto;display:flex;flex-direction:column;gap:10px}.bubble{padding:10px 12px;border-radius:12px;max-width:90%;white-space:pre-wrap;line-height:1.4}.user{align-self:flex-end;background:#183849}.jarvis{align-self:flex-start;background:#172230;border:1px solid #26384c}.muted{color:var(--muted);font-size:12px}
+.row{display:flex;gap:8px}.row input,.row select,textarea{min-width:0;flex:1;background:#080f18;border:1px solid #2a3b50;color:#eef7ff;border-radius:11px;padding:12px;font:inherit}.row select{max-width:145px}.note-list{display:grid;gap:8px}.note{display:flex;justify-content:space-between;gap:8px;background:#111d2a;padding:10px;border-radius:10px}.note button{background:transparent;border:0;color:var(--red);font-size:18px}
+footer{text-align:center;color:#708198;font-size:11px;margin-top:22px;line-height:1.5}
+@media(min-width:600px){main{padding-top:28px}.log{height:230px}}
+</style>
+</head>
+<body><main>
+  <div class="top"><span class="brand">PERSONAL AI SYSTEM</span><span class="status" id="status">SYSTEM READY</span></div>
+  <h1>J.A.R.V.I.S.</h1><div class="sub">JUST A RATHER VERY INTELLIGENT SYSTEM</div>
+  <div class="core-wrap"><div class="core" id="core"><div class="orb">✦</div></div></div>
+  <div class="actions">
+    <button class="btn primary" id="mic">● Speak</button>
+    <button class="btn" id="stop">Stop voice</button>
+  </div>
+  <section class="panel"><h2>CONVERSATION</h2><div class="log" id="log" aria-live="polite"><div class="bubble jarvis">JARVIS online. Good evening. How may I assist you?</div></div>
+    <div class="row" style="margin-top:12px"><input id="command" placeholder="Type a command…" autocomplete="off"><button class="btn primary" id="send">Send</button></div>
+  </section>
+  <section class="panel"><h2>VOICE & LANGUAGE</h2>
+    <div class="row"><select id="language" aria-label="Language"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi</option><option value="gu-IN">Gujarati</option></select><button class="btn" id="testVoice">Test voice</button></div>
+    <p class="muted">Speech recognition and available voices depend on Android, Chrome and installed language services. A male-sounding voice is selected when your device offers one.</p>
+  </section>
+  <section class="panel"><h2>LOCAL NOTES</h2>
+    <div class="row"><input id="noteInput" placeholder="Add a note…"><button class="btn" id="addNote">Save</button></div>
+    <div class="note-list" id="notes" style="margin-top:10px"></div>
+  </section>
+  <footer>Starter edition · Notes stay in this browser on this device.<br>Not an always-listening system assistant. Keep this page open to use voice.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const log=$('log'), core=$('core'), statusEl=$('status');
+let recognition=null, voices=[];
+function addMessage(text,who='jarvis'){const d=document.createElement('div');d.className='bubble '+who;d.textContent=text;log.appendChild(d);log.scrollTop=log.scrollHeight;}
+function setStatus(s){statusEl.textContent=s.toUpperCase();}
+function loadVoices(){voices=speechSynthesis.getVoices();}
+if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
+function speak(text){
+ if(!('speechSynthesis' in window))return;
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=$('language').value;
+ const lang=u.lang.slice(0,2);const candidates=voices.filter(v=>v.lang.toLowerCase().startsWith(lang));
+ const male=candidates.find(v=>/male|man|david|mark|google.*english/i.test(v.name));
+ if(male)u.voice=male;else if(candidates[0])u.voice=candidates[0];
+ u.rate=.94;u.pitch=.88;speechSynthesis.speak(u);
+}
+function answer(raw){
+ const q=raw.trim();if(!q)return;addMessage(q,'user');$('command').value='';
+ const s=q.toLowerCase();let reply='';
+ if(/^(hi|hello|hey jarvis)\b/.test(s)||s.includes('નમસ્તે')||s.includes('नमस्ते'))reply='Hello. JARVIS is online. How may I assist you?';
+ else if(s.includes('time'))reply='The time on your device is '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'.';
+ else if(s.includes('date')||s.includes('today'))reply='Today is '+new Date().toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'})+'.';
+ else if(s.includes('open youtube')){reply='Opening YouTube.';window.open('https://m.youtube.com/','_blank');}
+ else if(s.includes('open google')||s.includes('search google')){reply='Opening Google.';window.open('https://www.google.com/','_blank');}
+ else if(s.includes('open maps')||s.includes('open map')){reply='Opening Google Maps.';window.open('https://maps.google.com/','_blank');}
+ else if(s.startsWith('remember ' )||s.startsWith('note ')){const n=q.replace(/^(remember|note)\s+/i,'');saveNote(n);reply='Saved that in your local notes.';}
+ else if(s.includes('what can you do')||s.includes('help'))reply='I can greet you, tell the time and date, open Google, YouTube or Maps, and save notes. More capabilities will be added in later versions.';
+ else if(s.includes('stop')){speechSynthesis.cancel();reply='Voice output stopped.';}
+ else reply='I understood your command, but that capability is not installed yet. I can currently help with time, date, notes and a few website shortcuts.';
+ addMessage(reply);speak(reply);
+}
+$('send').onclick=()=>answer($('command').value);
+$('command').addEventListener('keydown',e=>{if(e.key==='Enter')answer($('command').value)});
+function startListening(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){addMessage('Speech recognition is not available in this browser. Try Chrome and check Android speech services.');return;}
+ if(recognition)recognition.abort();
+ recognition=new SR();recognition.lang=$('language').value;recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.onstart=()=>{core.classList.add('listening');setStatus('Listening');};
+ recognition.onend=()=>{core.classList.remove('listening');setStatus('System ready');};
+ recognition.onerror=e=>{addMessage('Voice input issue: '+e.error+'. You can type your command instead.');};
+ recognition.onresult=e=>answer(e.results[0][0].transcript);
+ recognition.start();
+}
+$('mic').onclick=startListening;
+$('stop').onclick=()=>{if(recognition)recognition.abort();if('speechSynthesis'in window)speechSynthesis.cancel();setStatus('Voice stopped');};
+$('testVoice').onclick=()=>speak($('language').value==='hi-IN'?'नमस्ते। मैं जार्विस हूँ।':$('language').value==='gu-IN'?'નમસ્તે. હું જાર્વિસ છું.':'Hello. I am JARVIS, your personal assistant.');
+function getNotes(){try{return JSON.parse(localStorage.getItem('jarvis-notes')||'[]')}catch{return[]}}
+function renderNotes(){const box=$('notes');box.replaceChildren();getNotes().forEach((n,i)=>{const d=document.createElement('div');d.className='note';const span=document.createElement('span');span.textContent=n;const b=document.createElement('button');b.textContent='×';b.setAttribute('aria-label','Delete note');b.onclick=()=>{const a=getNotes();a.splice(i,1);localStorage.setItem('jarvis-notes',JSON.stringify(a));renderNotes()};d.append(span,b);box.append(d);});}
+function saveNote(n){if(!n.trim())return;const a=getNotes();a.unshift(n.trim());localStorage.setItem('jarvis-notes',JSON.stringify(a));renderNotes();}
+$('addNote').onclick=()=>{saveNote($('noteInput').value);$('noteInput').value='';};
+$('noteInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('addNote').click()});
+renderNotes();
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
